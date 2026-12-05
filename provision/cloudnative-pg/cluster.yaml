@@ -1,0 +1,18 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg-cluster
+spec:
+  instances: 3
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: postgres-secret
+  bootstrap:
+    initdb:
+      database: appdb
+      owner: appuser
+      secret:
+        name: app-secret
+  storage:
+    storageClass: nfs-client
+    size: 1Gi
