@@ -1,0 +1,119 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pg-read-write
+  namespace: postgres-lab
+spec:
+  restartPolicy: Never
+  containers:
+    - name: client
+      image: postgres:17
+      env:
+        - name: PGHOST
+          value: pg-cluster-rw
+        - name: PGPORT
+          value: "5432"
+        - name: PGDATABASE
+          value: appdb
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: app-secret
+              key: username
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secret
+              key: password
+        - name: PGCONNECT_TIMEOUT
+          value: "3"
+        - name: PGOPTIONS
+          value: "-c statement_timeout=3000 -c client_min_messages=warning"
+        # 修改后重新创建 Pod；负载循环默认关闭。
+        - name: LOAD_ENABLED
+          value: "false"
+        - name: LOAD_BATCH_ROWS
+          value: "1000"
+        - name: LOAD_BATCHES
+          value: "30"
+        - name: LOAD_INTERVAL_SECONDS
+          value: "1"
+        - name: LOG_SUCCESS
+          value: "true"
+      command:
+        - /bin/sh
+        - -c
+        - |
+          run_id=$(cat /proc/sys/kernel/random/uuid)
+          case "$LOAD_ENABLED:$LOG_SUCCESS" in
+            true:true|true:false|false:true|false:false) ;;
+            *) echo 'CONFIG ERROR: LOAD_ENABLED and LOG_SUCCESS must be true or false'; exit 1 ;;
+          esac
+          for value in "$LOAD_BATCH_ROWS" "$LOAD_BATCHES" "$LOAD_INTERVAL_SECONDS"; do
+            case "$value" in ''|*[!0-9]*) echo 'CONFIG ERROR: load options must be non-negative integers'; exit 1 ;; esac
+          done
+          if [ "$LOAD_BATCH_ROWS" -lt 1 ] || [ "$LOAD_BATCHES" -lt 1 ]; then
+            echo 'CONFIG ERROR: LOAD_BATCH_ROWS and LOAD_BATCHES must be positive'; exit 1
+          fi
+          echo 0 > /tmp/cnpg-lab-ack
+          echo "START run_id=$run_id load_enabled=$LOAD_ENABLED load_batch_rows=$LOAD_BATCH_ROWS load_batches=$LOAD_BATCHES load_interval_seconds=$LOAD_INTERVAL_SECONDS log_success=$LOG_SUCCESS"
+          writer() {
+            seq=1
+            while true; do
+              if psql -X -q -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS public.cnpg_lab_io (run_id text NOT NULL, seq bigint NOT NULL, written_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (run_id, seq)); INSERT INTO public.cnpg_lab_io (run_id, seq) VALUES ('$run_id', $seq) ON CONFLICT DO NOTHING;"; then
+                printf '%s\n' "$seq" > /tmp/cnpg-lab-ack-next
+                mv /tmp/cnpg-lab-ack-next /tmp/cnpg-lab-ack
+                [ "$LOG_SUCCESS" = false ] || echo "WRITE OK service=pg-cluster-rw run_id=$run_id seq=$seq"
+                seq=$((seq + 1))
+              else
+                echo "WRITE ERROR service=pg-cluster-rw run_id=$run_id seq=$seq; retrying"
+              fi
+              sleep 1
+            done
+          }
+          reader() {
+            service=$1
+            previous=0
+            while true; do
+              target=$(cat /tmp/cnpg-lab-ack)
+              start=$(date +%s%3N)
+              if result=$(PGHOST="$service" psql -X -qAt -F '|' -v ON_ERROR_STOP=1 -c "SELECT pg_is_in_recovery(), inet_server_addr(), COALESCE(max(seq), 0), count(*), count(*) FILTER (WHERE seq = $target), COALESCE(round(extract(epoch FROM (clock_timestamp() - max(written_at))) * 1000)::bigint::text, 'none') FROM public.cnpg_lab_io WHERE run_id = '$run_id'"); then
+                end=$(date +%s%3N)
+                old_ifs=$IFS; IFS='|'; set -- $result; IFS=$old_ifs
+                recovery=$1; backend=$2; latest=$3; row_count=$4; found=$5; age_ms=$6
+                if [ "$target" -eq 0 ]; then consistency=no_ack; elif [ "$found" -eq 1 ]; then consistency=visible; else consistency=missing; fi
+                if [ "$latest" -lt "$previous" ]; then monotonic=regressed; else monotonic=ok; fi
+                if [ "$row_count" -eq "$latest" ]; then contiguous=yes; else contiguous=no; fi
+                if [ "$LOG_SUCCESS" = true ] || [ "$consistency" = missing ] || [ "$contiguous" = no ] || [ "$monotonic" = regressed ]; then
+                  echo "READ OK service=$service backend=$backend in_recovery=$recovery run_id=$run_id ack_seq=$target latest_seq=$latest seq_lag=$((target - latest)) ack_check=$consistency rows=$row_count contiguous=$contiguous monotonic=$monotonic latest_age_ms=$age_ms latency_ms=$((end - start))"
+                fi
+                previous=$latest
+              else
+                end=$(date +%s%3N)
+                echo "READ ERROR service=$service run_id=$run_id ack_seq=$target latency_ms=$((end - start))"
+              fi
+              sleep 1
+            done
+          }
+          load_writer() {
+            if ! psql -X -q -v ON_ERROR_STOP=1 -c 'CREATE TABLE IF NOT EXISTS public.cnpg_lab_load (run_id text NOT NULL, batch bigint NOT NULL, item bigint NOT NULL, payload text NOT NULL, PRIMARY KEY (run_id, batch, item))'; then
+              echo "LOAD ERROR stage=create run_id=$run_id"
+              return
+            fi
+            batch=1
+            while [ "$batch" -le "$LOAD_BATCHES" ]; do
+              if psql -X -q -v ON_ERROR_STOP=1 -c "INSERT INTO public.cnpg_lab_load (run_id, batch, item, payload) SELECT '$run_id', $batch, g, md5(random()::text || g::text) || md5(random()::text || g::text) FROM generate_series(1, $LOAD_BATCH_ROWS) AS g ON CONFLICT DO NOTHING"; then
+                batch=$((batch + 1))
+              else
+                echo "LOAD ERROR run_id=$run_id batch=$batch; retrying"
+              fi
+              sleep "$LOAD_INTERVAL_SECONDS"
+            done
+            echo "LOAD DONE run_id=$run_id batches=$LOAD_BATCHES rows_per_batch=$LOAD_BATCH_ROWS"
+          }
+          writer &
+          reader pg-cluster-rw &
+          reader pg-cluster-ro &
+          reader pg-cluster-r &
+          if [ "$LOAD_ENABLED" = true ]; then load_writer & fi
+          wait

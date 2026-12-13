@@ -96,6 +96,32 @@ kubectl get pv -o wide
 - 第三条查看 Service；`pg-cluster-rw` 指向当前主实例，用于读写连接。
 - 最后两条查看 PVC 和 PV；三个实例的数据 PVC 应为 `Bound`，`VOLUME` 列显示绑定的 PV 名称。若 PVC 为 `Pending`，用 `kubectl describe pvc -n postgres-lab <PVC名称>` 查看事件。
 
+### 理解 Service 和查看后端
+
+CloudNativePG 默认创建三个集群内 Service。它们提供稳定的访问入口，后端 Pod 会随集群状态及主副本角色变化而调整。
+
+| Service | 后端 | 用途 |
+| --- | --- | --- |
+| `pg-cluster-rw` | 当前主实例 | 读写，以及需要读取主库最新已提交数据的查询 |
+| `pg-cluster-r` | 主实例及可用副本 | 只读负载，可分散查询，但部分连接仍会到达主库 |
+| `pg-cluster-ro` | 可用副本 | 只读负载，将查询从主库卸载到副本 |
+
+例如一个主实例和两个可用副本时，`rw` 指向主实例，`r` 可指向全部三个实例，`ro` 只指向两个副本。后端列表以实际健康状态为准；没有可用副本时 `ro` 没有可用后端。[CloudNativePG Service 文档](https://cloudnative-pg.io/documentation/1.24/service_management/)说明了这些默认服务。
+
+`r` 和 `ro` 是面向只读负载的路由入口，不代替数据库权限控制。特别是 `r` 可能连接到主库，具有写权限的账号可能写入成功；应通过数据库权限限制只读账号。副本可能有复制延迟，刚写入主库的数据通过 `r` 或 `ro` 不一定立即可见；需要写后立即读取时使用 `rw`。
+
+查看当前 Service、后端地址以及对应 Pod：
+
+```bash
+kubectl get service -n postgres-lab
+kubectl get endpoints pg-cluster-rw pg-cluster-r pg-cluster-ro -n postgres-lab -o wide
+kubectl get pods -n postgres-lab -l cnpg.io/cluster=pg-cluster -L cnpg.io/instanceRole -o wide
+```
+
+将 endpoints 的 IP 与 Pod IP 对照，确认各 Service 当前连接到哪些实例。Service 的 `CLUSTER-IP` 是集群内部虚拟地址，不是某个 Pod 的 IP。
+
+若另外创建了下文的 `pg-cluster-nodeport`，还可以运行 `kubectl get endpoints pg-cluster-nodeport -n postgres-lab -o wide` 检查实际后端。`5432:30344/TCP` 表示 Service 端口为 5432、节点端口为 30344；节点端口能否从外部访问取决于网络和防火墙。节点端口和后端以实际输出为准。
+
 ## 6. 连接数据库
 
 ### 安装 psql（Windows）
