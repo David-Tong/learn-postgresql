@@ -1,5 +1,7 @@
 # 使用 CloudNativePG 部署 PostgreSQL
 
+实验结束后，参照[清理文档](cleanup.md)删除集群和测试资源。
+
 本文在专门创建的 `postgres-lab` 命名空间中部署一个三实例 PostgreSQL 集群：一个主实例、两个副本，以及应用数据库 `appdb`。Operator 安装在单独的 `cnpg-system` 命名空间。
 
 本示例用于学习，沿用 CloudNativePG 1.24.4。生产环境请先检查[官方支持版本](https://cloudnative-pg.io/docs/current/supported_releases)，使用受支持的版本，另行配置安全、备份和监控。不要在已有 Operator 的集群上未经评估直接执行安装命令。
