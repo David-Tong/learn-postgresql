@@ -1,5 +1,7 @@
 # CloudNativePG 集群管理与主实例选举
 
+Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
+
 本文以本仓库的 [CloudNativePG 实验](../../../provision/cnpg/deploy-postgresql.md)为例，介绍 1.24 版本如何管理 PostgreSQL 集群。这里的 Cluster 是 Kubernetes 自定义资源，不是另一个 PostgreSQL 数据库软件。
 
 本文先介绍组件和常用查看命令，再解释内部工作方式、故障转移以及维护和排查。执行命令需要相应的 Kubernetes 权限。

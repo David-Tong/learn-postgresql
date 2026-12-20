@@ -1,5 +1,7 @@
 # 清理 CloudNativePG 实验集群
 
+Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
+
 本文清理[部署实验](../../provision/cnpg/deploy-postgresql.md)创建的 `postgres-lab/pg-cluster`。删除集群会停止数据库服务，清理数据卷可能永久删除 `appdb` 和其他数据库中的数据。先确认当前 context、资源归属和备份保留要求。以下命令不会删除 Kubernetes 集群或 CloudNativePG Operator。
 
 ## 1. 检查资源

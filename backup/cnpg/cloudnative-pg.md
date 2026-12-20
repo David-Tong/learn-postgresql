@@ -1,5 +1,7 @@
 # CloudNativePG 备份、定时备份与恢复实验
 
+Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
+
 本实验针对仓库部署的 CloudNativePG **1.24**、`postgres-lab/pg-cluster`，使用 S3 兼容对象存储保存物理基础备份和 WAL。副本和 failover 不能替代备份。这里需要已有可从 PostgreSQL Pod 访问的对象存储及 bucket；NFS PVC 不自动提供对象存储。较新 Operator 的备份接口可能不同，请查对应版本文档。
 
 基础备份加连续 WAL 归档可以恢复到最后可用 WAL，也支持时间点恢复。备份频率不等于数据丢失上限：还要监控 WAL 归档延迟和失败。下面在独立测试环境操作；确认对象存储容量、网络、权限及恢复所需空间。保留策略会删除过期对象，使用专用 bucket/前缀并先确认没有其他数据。
