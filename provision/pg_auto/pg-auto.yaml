@@ -1,0 +1,127 @@
+﻿apiVersion: v1
+kind: Service
+metadata:
+  name: pgaf-monitor
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: pgaf-monitor
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgaf-nodes
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: pgaf-node
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pgaf-monitor
+spec:
+  serviceName: pgaf-monitor
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pgaf-monitor
+  template:
+    metadata:
+      labels:
+        app: pgaf-monitor
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: monitor
+          image: citusdata/pg_auto_failover:demo
+          command: ["pg_autoctl"]
+          args: ["create", "monitor", "--hostname", "pgaf-monitor-0.pgaf-monitor.pg-auto-lab.svc", "--ssl-self-signed", "--auth", "trust", "--run"]
+          env:
+            - name: PGDATA
+              value: /var/lib/postgres/pgaf
+            - name: HOME
+              value: /var/lib/postgres
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            tcpSocket:
+              port: postgres
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgres
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: nfs-client
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pgaf-node
+spec:
+  serviceName: pgaf-nodes
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: pgaf-node
+  template:
+    metadata:
+      labels:
+        app: pgaf-node
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: postgres
+          image: citusdata/pg_auto_failover:demo
+          command: ["/bin/sh", "-ec"]
+          args:
+            - exec pg_autoctl create postgres --name "$POD_NAME" --hostname "$POD_NAME.pgaf-nodes.pg-auto-lab.svc" --monitor "$PG_AUTOCTL_MONITOR" --ssl-self-signed --auth trust --pg-hba-lan --run
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: PGDATA
+              value: /var/lib/postgres/pgaf
+            - name: HOME
+              value: /var/lib/postgres
+            - name: PG_AUTOCTL_MONITOR
+              value: postgres://autoctl_node@pgaf-monitor-0.pgaf-monitor.pg-auto-lab.svc:5432/pg_auto_failover?sslmode=require
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            tcpSocket:
+              port: postgres
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgres
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: nfs-client
+        resources:
+          requests:
+            storage: 1Gi

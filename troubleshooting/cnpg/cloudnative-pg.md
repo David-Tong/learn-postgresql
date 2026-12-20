@@ -1,5 +1,7 @@
 # CloudNativePG 集群健康检查与故障排查
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 时间线分歧及除重建外的恢复选择见[时间线分歧专题](timeline-divergence.md)。
 
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
@@ -215,7 +217,7 @@ waiting for WAL to become available at 0/2D000018
 
 1. **确认是否正在恢复**：重复执行上面的状态和 receiver 查询，检查重放 LSN 是否前进、日志是否仍在恢复 WAL。如果正在前进，继续观察；持续不前进或反复报错时，根据日志采取以下措施。
 2. **连接或认证失败**：查看副本日志、主库日志及事件，检查节点和 Pod 网络、DNS、NetworkPolicy、主库服务及证书状态。修复被日志证实的问题，例如恢复网络连通或更正阻断复制的策略，再观察 receiver 和流复制表。不要手工修改 Operator 管理的复制配置或证书。
-3. **Pod 或存储异常**：对异常 Pod 运行 `kubectl describe pod -n postgres-lab pg-cluster-2`，查看调度、探针、挂载和重启事件；针对实际原因恢复节点资源或存储。检查磁盘容量及复制槽保留 WAL 的情况，容量不足时按[存储扩容文档](../../admin/db-admin/cnpg/storage-expansion.md)处理，不要手工删除 WAL 文件。
+3. **Pod 或存储异常**：对异常 Pod 运行 `kubectl describe pod -n postgres-lab pg-cluster-2`，查看调度、探针、挂载和重启事件；针对实际原因恢复节点资源或存储。检查磁盘容量及复制槽保留 WAL 的情况，容量不足时按[存储扩容文档](../../dba/db-admin/cnpg/storage-expansion.md)处理，不要手工删除 WAL 文件。
 4. **缺失 WAL 或 rewind 失败**：如果日志明确显示所需 WAL 已不存在，先确认能否从已配置的归档恢复；修复归档访问后观察。若确实无法取得所需 WAL，官方文档指出可能需要重建该副本。此操作会删除副本数据并暂时降低冗余：先确认当前主库健康、备份可恢复、目标确为异常副本，核对该实例的所有 PVC 和存储回收策略，再按 [CNPG 1.24 故障排查文档](https://cloudnative-pg.io/documentation/1.24/troubleshooting/)的对应流程操作；不要删除主库 PVC。不同存储配置可能包含独立 WAL 卷，不能照搬其他集群的卷名。
 
 修复后再次执行健康检查，确认两个副本恢复 `streaming`、重放位置追上且读写正常。若问题仍在，收集异常副本、主库和 Operator 日志及事件，结合错误继续定位；不要因为一次采样显示 `file based` 就重建副本。

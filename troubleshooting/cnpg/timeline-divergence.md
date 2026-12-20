@@ -1,5 +1,7 @@
 # CloudNativePG 时间线分歧：除重建实例外的恢复选择
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/timeline-divergence.md)?
+
 本文讨论 PostgreSQL 17、CloudNativePG 1.24 中副本出现时间线分歧的情况。示例名称来自一次快照：`pg-cluster-3` 是主库，`pg-cluster-1` 已恢复流复制，`pg-cluster-4` 仍有分歧。实例角色会变化，执行任何操作前重新确认。
 
 ## 1. 确认问题

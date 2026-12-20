@@ -1,5 +1,7 @@
 # CloudNativePG 副本丢包与复制落后实验
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 本实验在一个副本 Pod 的**网络接口出口**注入 95% 丢包，使用默认配置的[持续读写测试工具](../../test-tool/cnpg/README.md)，观察复制状态、LSN 差距和应用读写。默认写入量适合观察连接中断和恢复；95% 丢包不保证产生明显的 LSN 差距。

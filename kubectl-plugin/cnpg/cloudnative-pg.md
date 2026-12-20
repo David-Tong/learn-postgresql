@@ -1,5 +1,7 @@
 # 安装 kubectl cnpg 插件
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 `kubectl cnpg` 是在运行 `kubectl` 的客户端上安装的 CloudNativePG 管理插件，不会安装 Operator。先配置好 `kubectl` 和集群访问权限；本仓库实验使用 Operator 1.24.4，插件选择相同或更新版本。其他环境先确认 Operator 版本及插件兼容性。

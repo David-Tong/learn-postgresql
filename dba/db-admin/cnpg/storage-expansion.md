@@ -1,5 +1,7 @@
 # PostgreSQL 存储动态扩容
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/storage-expansion.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/storage-expansion.md)。
 
 本文研究 [CloudNativePG 实验](../../../provision/cnpg/deploy-postgresql.md)的存储扩容，不会自动修改集群。仓库清单为 `pg-cluster` 配置三个实例，每个实例请求一个 `1Gi` 数据 PVC，使用名为 `nfs-client` 的 StorageClass；实际配置以集群查询结果为准。扩容的是实例存储，不是单独某个数据库。

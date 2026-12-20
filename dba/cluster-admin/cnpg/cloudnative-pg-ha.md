@@ -1,5 +1,7 @@
 # CloudNativePG 集群管理与主实例选举
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 本文以本仓库的 [CloudNativePG 实验](../../../provision/cnpg/deploy-postgresql.md)为例，介绍 1.24 版本如何管理 PostgreSQL 集群。这里的 Cluster 是 Kubernetes 自定义资源，不是另一个 PostgreSQL 数据库软件。

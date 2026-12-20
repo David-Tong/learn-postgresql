@@ -1,0 +1,207 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: patroni
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: patroni
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch, create, patch, update]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: patroni
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: patroni
+subjects:
+  - kind: ServiceAccount
+    name: patroni
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: patroni-config-file
+data:
+  patroni.yml: |
+    scope: patroni-lab
+    bootstrap:
+      dcs:
+        ttl: 30
+        loop_wait: 10
+        retry_timeout: 10
+        postgresql:
+          use_pg_rewind: true
+          use_slots: true
+          parameters:
+            wal_log_hints: "on"
+            unix_socket_directories: /tmp
+      initdb:
+        - encoding: UTF8
+        - data-checksums
+      pg_hba:
+        - local all all trust
+        - host all all 0.0.0.0/0 scram-sha-256
+        - host replication replicator 0.0.0.0/0 scram-sha-256
+    postgresql:
+      bin_dir: /usr/lib/postgresql/17/bin
+      data_dir: /var/lib/postgresql/data/pgdata
+      pgpass: /tmp/patroni-pgpass
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: patroni-headless
+spec:
+  clusterIP: None
+  selector:
+    app: patroni-lab
+  ports:
+    - name: postgres
+      port: 5432
+    - name: rest
+      port: 8008
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: patroni-rw
+spec:
+  selector:
+    app: patroni-lab
+    role: primary
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: patroni-ro
+spec:
+  selector:
+    app: patroni-lab
+    role: replica
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: patroni
+spec:
+  serviceName: patroni-headless
+  replicas: 3
+  selector:
+    matchLabels:
+      app: patroni-lab
+  template:
+    metadata:
+      labels:
+        app: patroni-lab
+        cluster-name: patroni-lab
+    spec:
+      serviceAccountName: patroni
+      securityContext:
+        runAsUser: 101
+        runAsGroup: 103
+        fsGroup: 103
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: patroni-lab
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: postgres
+          image: ghcr.io/zalando/spilo-17:4.0-p3
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/patroni"]
+          args: ["/etc/patroni/patroni.yml"]
+          env:
+            - name: PGHOST
+              value: /tmp
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PATRONI_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: PATRONI_KUBERNETES_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: PATRONI_KUBERNETES_LABELS
+              value: '{"app":"patroni-lab"}'
+            - name: PATRONI_KUBERNETES_USE_ENDPOINTS
+              value: "false"
+            - name: PATRONI_RESTAPI_LISTEN
+              value: 0.0.0.0:8008
+            - name: PATRONI_RESTAPI_CONNECT_ADDRESS
+              value: $(POD_IP):8008
+            - name: PATRONI_POSTGRESQL_LISTEN
+              value: 0.0.0.0:5432
+            - name: PATRONI_POSTGRESQL_CONNECT_ADDRESS
+              value: $(POD_IP):5432
+            - name: PATRONI_SUPERUSER_USERNAME
+              value: postgres
+            - name: PATRONI_SUPERUSER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: patroni-auth
+                  key: superuser-password
+            - name: PATRONI_REPLICATION_USERNAME
+              value: replicator
+            - name: PATRONI_REPLICATION_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: patroni-auth
+                  key: replication-password
+          ports:
+            - name: postgres
+              containerPort: 5432
+            - name: rest
+              containerPort: 8008
+          readinessProbe:
+            httpGet:
+              path: /readiness
+              port: rest
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+            - name: config
+              mountPath: /etc/patroni
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: patroni-config-file
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: nfs-client
+        resources:
+          requests:
+            storage: 1Gi

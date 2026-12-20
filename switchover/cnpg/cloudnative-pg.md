@@ -1,5 +1,7 @@
 # CloudNativePG 手工 switchover 实验
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 本实验对 `postgres-lab/pg-cluster` 进行计划内主实例切换。先阅读 [failover 实验](../../failover/cnpg/cloudnative-pg.md)第 1、2 节，确认独立测试环境、集群健康、插件已安装，并打开状态和日志观察窗口。按照[持续读写模拟程序](../../test-tool/cnpg/README.md)启动客户端并确认连续读写成功，以便观察切换时的中断和恢复。切换会中断连接；确认测试数据和恢复方案可用。

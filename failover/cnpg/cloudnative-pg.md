@@ -1,5 +1,7 @@
 # CloudNativePG 主节点故障与切换实验
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 本实验对 CloudNativePG 当前主 Pod 的网络接口出口注入 10 秒延迟，观察主库不可用时的自动 failover、应用读写，以及原主恢复后的角色。使用 [部署文档](../../provision/cnpg/deploy-postgresql.md)中的 `postgres-lab/pg-cluster` 和默认配置的[持续读写测试工具](../../test-tool/cnpg/README.md)。计划内切换见 [switchover 实验](../../switchover/cnpg/cloudnative-pg.md)。

@@ -1,5 +1,7 @@
 # 使用 CloudNativePG 部署 PostgreSQL
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 实验结束后，参照[清理文档](../../cleanup/cnpg/cleanup.md)删除集群和测试资源。

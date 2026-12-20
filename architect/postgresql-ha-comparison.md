@@ -37,7 +37,7 @@ Endpoints 模式可以在同一次更新中维护 leader 信息和指向主库�
 
 ```shell
 kubectl -n postgres-lab get pods,pvc
-kubectl -n postgres-lab exec patroni-0 -- patronictl -c /etc/patroni/patroni.yml list
+MSYS_NO_PATHCONV=1 kubectl exec -n patroni-lab patroni-0 -c postgres -- patronictl -c /etc/patroni/patroni.yml list
 ```
 
 实际 Pod、容器和配置路径以部署为准。首次初始化后，`bootstrap.dcs` 的动态配置已写入 DCS；后续修改这段本地配置不会自动更新已有集群，应使用 `patronictl edit-config` 等方式。
@@ -138,12 +138,12 @@ monitor 结合健康检查和 keeper 报告判断故障，推进有限状态机�
 
 ### Patroni
 
-在集群健康时指定当前 leader 和目标副本：
+在集群健康时交互选择当前 leader 和目标副本；以下命令使用部署文档的 `patroni-lab`，`MSYS_NO_PATHCONV=1` 供 Git Bash 使用，PowerShell 中应省略：
 
 ```shell
-kubectl -n postgres-lab exec patroni-0 -- patronictl -c /etc/patroni/patroni.yml list
-kubectl -n postgres-lab exec patroni-0 -- patronictl -c /etc/patroni/patroni.yml switchover demo --leader patroni-0 --candidate patroni-1
-kubectl -n postgres-lab exec patroni-0 -- patronictl -c /etc/patroni/patroni.yml list
+MSYS_NO_PATHCONV=1 kubectl exec -n patroni-lab patroni-0 -c postgres -- patronictl -c /etc/patroni/patroni.yml list
+MSYS_NO_PATHCONV=1 kubectl exec -i -n patroni-lab patroni-0 -c postgres -- patronictl -c /etc/patroni/patroni.yml switchover patroni-lab
+MSYS_NO_PATHCONV=1 kubectl exec -n patroni-lab patroni-0 -c postgres -- patronictl -c /etc/patroni/patroni.yml list
 ```
 
 `switchover` 面向健康集群；`patronictl failover` 面向异常情况，可能允许更危险的候选选择，有数据丢失风险。参见 [patronictl 文档](https://patroni.readthedocs.io/en/latest/patronictl.html)。
@@ -269,4 +269,4 @@ Raft 因此不仅有多数派确认，还有任期、投票、日志匹配和提
 
 etcd 的 Raft 保护的是 etcd 自己的协调数据，例如通过 Kubernetes API 保存的集群状态，并不会让 PostgreSQL 的 WAL 自动变成 Raft 日志，也不保证数据库事务零丢失。pg_auto_failover 不依赖 Raft 来做数据库选主，而是使用 monitor 状态机及 keeper 的机制，仍需评估 monitor 可达性和网络分区。
 
-本文依据各项目官方文档编写，具体命令和机制请对照实际安装版本。本仓库另有 [CloudNativePG 集群管理](../admin/cluster-admin/cnpg/cloudnative-pg-ha.md)的具体操作说明。
+本文依据各项目官方文档编写，具体命令和机制请对照实际安装版本。本仓库另有 [CloudNativePG 集群管理](../dba/cluster-admin/cnpg/cloudnative-pg-ha.md)的具体操作说明。

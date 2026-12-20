@@ -1,5 +1,7 @@
 # CloudNativePG 备份、定时备份与恢复实验
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 本实验针对仓库部署的 CloudNativePG **1.24**、`postgres-lab/pg-cluster`，使用 S3 兼容对象存储保存物理基础备份和 WAL。副本和 failover 不能替代备份。这里需要已有可从 PostgreSQL Pod 访问的对象存储及 bucket；NFS PVC 不自动提供对象存储。较新 Operator 的备份接口可能不同，请查对应版本文档。

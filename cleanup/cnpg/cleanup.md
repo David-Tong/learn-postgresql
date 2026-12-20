@@ -1,5 +1,7 @@
 # 清理 CloudNativePG 实验资源
 
+pg_auto_failover ????? [pg_auto_failover ??](../pg_auto/pg-auto.md)?
+
 Patroni 对应内容见 [Patroni 文档](../patroni/patroni.md)。
 
 本文统一清理[部署文档](../../provision/cnpg/deploy-postgresql.md)创建的数据库、测试资源、命名空间及独占的 CloudNativePG Operator。删除集群会停止数据库服务；删除数据卷和备份可能永久删除数据。先确认当前上下文、资源归属和数据保留要求，并保存需要的备份。以下命令不会删除 Kubernetes 集群本身。
