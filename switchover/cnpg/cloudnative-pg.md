@@ -1,9 +1,9 @@
 # CloudNativePG 手工 switchover 实验
 
-本实验对 `postgres-lab/pg-cluster` 进行计划内主实例切换。先阅读 [failover 实验](cloudnative-pg-failover.md)第 1、2 节，确认独立测试环境、集群健康、插件已安装，并打开状态和日志观察窗口。按照[持续读写模拟程序](test-tool/README.md)启动客户端并确认连续读写成功，以便观察切换时的中断和恢复。切换会中断连接；确认测试数据和恢复方案可用。
+本实验对 `postgres-lab/pg-cluster` 进行计划内主实例切换。先阅读 [failover 实验](../../failover/cnpg/cloudnative-pg.md)第 1、2 节，确认独立测试环境、集群健康、插件已安装，并打开状态和日志观察窗口。按照[持续读写模拟程序](../../test-tool/cnpg/README.md)启动客户端并确认连续读写成功，以便观察切换时的中断和恢复。切换会中断连接；确认测试数据和恢复方案可用。
 ## 1. 观察当前状态
 
-先按 [插件安装说明](cloudnative-pg-kubectl-plugin.md)安装 `kubectl cnpg`，然后检查集群、实例角色和读写服务的当前状态：
+先按 [插件安装说明](../../kubectl-plugin/cnpg/cloudnative-pg.md)安装 `kubectl cnpg`，然后检查集群、实例角色和读写服务的当前状态：
 
 ```bash
 kubectl config current-context
@@ -91,7 +91,7 @@ PostgreSQL 集群同一时刻只有一个可写主实例。计划内切换需要
 
 ## 4. 解读持续读写日志
 
-本次实验中，[持续读写程序](test-tool/README.md)通过 `rw` 写入，并分别通过 `rw`、`ro`、`r` 读取。下面的时间均为 UTC，是日志中的采样结果。
+本次实验中，[持续读写程序](../../test-tool/cnpg/README.md)通过 `rw` 写入，并分别通过 `rw`、`ro`、`r` 读取。下面的时间均为 UTC，是日志中的采样结果。
 
 ### 切换时间线
 

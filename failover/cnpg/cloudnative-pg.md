@@ -1,6 +1,6 @@
-﻿# CloudNativePG 主节点故障与切换实验
+# CloudNativePG 主节点故障与切换实验
 
-本实验对 CloudNativePG 当前主 Pod 的网络接口出口注入 10 秒延迟，观察主库不可用时的自动 failover、应用读写，以及原主恢复后的角色。使用 [部署文档](../provision/cloudnative-pg/deploy-postgresql.md)中的 `postgres-lab/pg-cluster` 和默认配置的[持续读写测试工具](test-tool/README.md)。计划内切换见 [switchover 实验](cloudnative-pg-switchover.md)。
+本实验对 CloudNativePG 当前主 Pod 的网络接口出口注入 10 秒延迟，观察主库不可用时的自动 failover、应用读写，以及原主恢复后的角色。使用 [部署文档](../../provision/cnpg/deploy-postgresql.md)中的 `postgres-lab/pg-cluster` 和默认配置的[持续读写测试工具](../../test-tool/cnpg/README.md)。计划内切换见 [switchover 实验](../../switchover/cnpg/cloudnative-pg.md)。
 
 **仅用于独立测试集群。** 延迟影响主 Pod 的所有出口流量，包括客户端响应、探针响应和发往副本的 WAL，可能导致连接中断、实例重启或切换。异步复制下，已提交但尚未复制的事务可能丢失。确认测试数据可丢弃，备份可恢复；不要手动提升副本或删除 PVC。实验不保证一定发生 failover。
 
@@ -15,7 +15,7 @@ kubectl cnpg status pg-cluster -n postgres-lab
 如果测试 Pod 尚未运行，在仓库的 `lab` 目录启动：
 
 ```bash
-kubectl create -f test-tool/pod.yaml
+kubectl create -f test-tool/cnpg/pod.yaml
 kubectl logs -n postgres-lab pg-read-write -f --timestamps
 ```
 
@@ -140,4 +140,4 @@ kubectl logs -n postgres-lab pg-read-write --timestamps --tail=100
 kubectl delete pod pg-read-write -n postgres-lab
 ```
 
-删除 Pod 会停止读写，实验表和数据仍保留；需要清理时参照[测试工具说明](test-tool/README.md)。
+删除 Pod 会停止读写，实验表和数据仍保留；需要清理时参照[测试工具说明](../../test-tool/cnpg/README.md)。

@@ -1,6 +1,6 @@
 # CloudNativePG 集群管理与主实例选举
 
-本文以本仓库的 [CloudNativePG 实验](../../postgresql-provision/cloudnative-pg/deploy-postgresql.md)为例，介绍 1.24 版本如何管理 PostgreSQL 集群。这里的 Cluster 是 Kubernetes 自定义资源，不是另一个 PostgreSQL 数据库软件。
+本文以本仓库的 [CloudNativePG 实验](../../../provision/cnpg/deploy-postgresql.md)为例，介绍 1.24 版本如何管理 PostgreSQL 集群。这里的 Cluster 是 Kubernetes 自定义资源，不是另一个 PostgreSQL 数据库软件。
 
 本文先介绍组件和常用查看命令，再解释内部工作方式、故障转移以及维护和排查。执行命令需要相应的 Kubernetes 权限。
 
@@ -98,7 +98,7 @@ pg-cluster-3  0/C000000    Standby (async)   OK      BestEffort  1.24.4         
 
 **流复制：** 两个副本均显示 `streaming` 和 `async`，且 `Replication Slot` 为 `active`，说明查询时复制连接正在流式传输并使用复制槽。`Sync Priority: 0` 表示没有同步副本优先级；两个副本均是异步副本，主实例提交事务时不等待它们确认，因此故障时仍可能丢失尚未复制的事务。
 
-两行的 `Sent LSN`、`Write LSN`、`Flush LSN`、`Replay LSN` 都与主实例报告的 `0/C000000` 相同，说明这些报告位置在该次采样时一致。三个延迟列显示 `00:00:00`，但这只是插件当时的显示，不能保证未来始终没有延迟，也不能单凭它区分数据库返回的零值与空值；需要时直接运行 [SQL 查询](postgresql.md#查看-wal-复制延迟)并持续观察。
+两行的 `Sent LSN`、`Write LSN`、`Flush LSN`、`Replay LSN` 都与主实例报告的 `0/C000000` 相同，说明这些报告位置在该次采样时一致。三个延迟列显示 `00:00:00`，但这只是插件当时的显示，不能保证未来始终没有延迟，也不能单凭它区分数据库返回的零值与空值；需要时直接运行 [SQL 查询](../postgresql.md#查看-wal-复制延迟)并持续观察。
 
 **实例：** `pg-cluster-1` 是主实例，`pg-cluster-2` 和 `pg-cluster-3` 是异步副本；三个实例均报告 `OK`，实例管理器版本均为 `1.24.4`。它们分别位于 `slave3`、`slave2` 和 `slave`，即当前分布在三个不同 Kubernetes 节点；这本身不能证明节点、电源、网络或 NFS 后端处于独立故障域。`QoS: BestEffort` 是 Kubernetes 的 Pod 服务质量等级，表示该 Pod 的容器没有设置 CPU 或内存 requests 和 limits；资源紧张时属于较易被驱逐的类别。资源配置应结合实际节点容量和工作负载评估。
 
@@ -142,7 +142,7 @@ Pod 标签中的 `primary` 表示当前主实例，`replica` 表示副本。`pg-
 
 ### 声明希望运行的集群
 
-管理员把 [cluster.yaml](../../postgresql-provision/cloudnative-pg/cluster.yaml) 提交给 Kubernetes API。文件里的 `kind: Cluster` 是 CloudNativePG 定义的资源类型，`spec` 描述期望状态：例如 `instances: 3` 要求三个 PostgreSQL 实例，`bootstrap.initdb` 指定首次初始化的数据库和用户，`storage` 指定每个实例的数据卷配置。它本身不运行数据库，也不是 Kubernetes 自身的集群对象。
+管理员把 [cluster.yaml](../../../provision/cnpg/cluster.yaml) 提交给 Kubernetes API。文件里的 `kind: Cluster` 是 CloudNativePG 定义的资源类型，`spec` 描述期望状态：例如 `instances: 3` 要求三个 PostgreSQL 实例，`bootstrap.initdb` 指定首次初始化的数据库和用户，`storage` 指定每个实例的数据卷配置。它本身不运行数据库，也不是 Kubernetes 自身的集群对象。
 
 Operator 持续观察 Cluster 和相关资源，把实际状态与期望状态比较，并逐步执行需要的操作；这个过程叫**协调**（reconciliation）。例如期望三个实例而实际实例尚未建齐时，Operator 会继续协调创建。协调不是一次命令执行完就结束，遇到资源不足等问题也可能等待并重试。
 
@@ -158,7 +158,7 @@ Operator 使用自己的控制器管理 PostgreSQL Pod 和 PVC，而不是通过
 
 应用通过 `pg-cluster-rw` Service 连接当前主实例。主实例执行写入并产生 WAL；副本通过流复制接收 WAL，在各自的数据目录中回放。Operator 管理 Service 和实例角色，使读写入口在主实例切换后指向新的主实例；切换期间连接可能中断，应用应支持重连。
 
-本实验未配置同步复制，因此主实例提交成功不意味着两个副本都已收到该事务。副本延迟和复制槽可按 [PostgreSQL 集群管理](postgresql.md#查看-wal-复制延迟)中的查询观察。
+本实验未配置同步复制，因此主实例提交成功不意味着两个副本都已收到该事务。副本延迟和复制槽可按 [PostgreSQL 集群管理](../postgresql.md#查看-wal-复制延迟)中的查询观察。
 
 ### 状态变化和恢复
 
@@ -248,7 +248,7 @@ kubectl exec -n postgres-lab pg-cluster-1 -c postgres -- ps -ef
 - PID `19` 是 PostgreSQL 主服务器进程（postmaster）；`-D` 后是数据目录。实例管理器启动并管理它，它再管理 PostgreSQL 的后台进程和连接进程。
 - PID `461`、`833` 是 PostgreSQL 的 WAL 发送进程，各服务一个复制连接。`streaming_replica` 是复制连接使用的数据库角色；IP 和括号中的数字是副本连接的客户端地址和端口；`streaming` 表示正在流式发送，`0/C000000` 是进程标题显示的 WAL 位置。这里的 `pg-cluster` 是进程标题中的集群名称，不是另一个进程。
 
-此前的 [SQL 输出](postgresql.md#实际查询结果)中，相同 PID 和客户端地址分别对应 `pg-cluster-2`、`pg-cluster-3`；这个对应关系仅适用于当时快照。进程存在不代表复制没有延迟，也不能单凭发送位置判断副本已回放；请结合 `pg_stat_replication` 的 `replay_lsn` 等字段观察。归档进程也处理 WAL，但它面向归档和恢复，与复制发送进程不同，见[数据库后台进程](../db-admin/database-management.md#postgresql-后台进程和连接示例)。
+此前的 [SQL 输出](../postgresql.md#实际查询结果)中，相同 PID 和客户端地址分别对应 `pg-cluster-2`、`pg-cluster-3`；这个对应关系仅适用于当时快照。进程存在不代表复制没有延迟，也不能单凭发送位置判断副本已回放；请结合 `pg_stat_replication` 的 `replay_lsn` 等字段观察。归档进程也处理 WAL，但它面向归档和恢复，与复制发送进程不同，见[数据库后台进程](../../db-admin/database-management.md#postgresql-后台进程和连接示例)。
 
 ### 实际 Pod 描述示例
 
@@ -317,13 +317,13 @@ kubectl cnpg promote pg-cluster <副本Pod名称> -n postgres-lab
 kubectl edit cluster pg-cluster -n postgres-lab
 ```
 
-在编辑器中调整 `spec.instances` 并保存后，用集群状态检查命令观察协调进度，并[检查复制状态](postgresql.md#查看-wal-复制延迟)。例如从 `3` 增至 `4` 会增加一个实例及其存储需求。实验的 [cluster.yaml](../../postgresql-provision/cloudnative-pg/cluster.yaml) 仍记录原来的实例数；如果希望该变更长期保留，应同步更新清单，否则以后重新应用清单可能恢复原值。不要通过手动删除 Pod 或 PVC 代替规划好的缩容。
+在编辑器中调整 `spec.instances` 并保存后，用集群状态检查命令观察协调进度，并[检查复制状态](../postgresql.md#查看-wal-复制延迟)。例如从 `3` 增至 `4` 会增加一个实例及其存储需求。实验的 [cluster.yaml](../../../provision/cnpg/cluster.yaml) 仍记录原来的实例数；如果希望该变更长期保留，应同步更新清单，否则以后重新应用清单可能恢复原值。不要通过手动删除 Pod 或 PVC 代替规划好的缩容。
 
 ### 关注存储和 WAL
 
 PVC 为 `Bound` 只说明卷已绑定，不代表后端有足够空间。本实验使用 NFS：在存储服务器检查导出目录所在文件系统的剩余空间、inode 和配额，并关注主实例及副本的使用情况。WAL 会占用空间；复制或归档异常可能使 WAL 积压，磁盘满会影响数据库运行。排查时先确认原因和恢复方案，不要手动删除 WAL 文件或 PVC。
 
-有关部署和进一步排查，参阅[实验说明](../../postgresql-provision/cloudnative-pg/deploy-postgresql.md)、[自动故障切换](https://cloudnative-pg.io/documentation/1.24/failover/)及 [CloudNativePG 1.24 故障排查文档](https://cloudnative-pg.io/documentation/1.24/troubleshooting/)。
+有关部署和进一步排查，参阅[实验说明](../../../provision/cnpg/deploy-postgresql.md)、[自动故障切换](https://cloudnative-pg.io/documentation/1.24/failover/)及 [CloudNativePG 1.24 故障排查文档](https://cloudnative-pg.io/documentation/1.24/troubleshooting/)。
 
 ## 排查 Operator 和实例
 
@@ -336,4 +336,4 @@ kubectl logs -n postgres-lab <Pod名称> --all-containers=true --tail=100
 
 将 `<Pod名称>` 替换为实际名称，不要输入尖括号。若容器已重启，可在日志命令中添加 `--previous` 查看上一次运行的日志；未启动的容器可能没有日志。若 PVC 为 `Pending`，用 `kubectl describe pvc -n postgres-lab <PVC名称>` 查看事件。分享日志前移除凭据和敏感信息。
 
-结合 Cluster 的状态、事件、Operator 日志和[复制状态查询](postgresql.md#查看-wal-复制延迟)判断故障阶段。不要为了验证自动切换直接删除主 Pod；需要演练时，先制定独立测试环境和恢复方案。
+结合 Cluster 的状态、事件、Operator 日志和[复制状态查询](../postgresql.md#查看-wal-复制延迟)判断故障阶段。不要为了验证自动切换直接删除主 Pod；需要演练时，先制定独立测试环境和恢复方案。

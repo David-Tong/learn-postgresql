@@ -1,10 +1,10 @@
 # 持续读写模拟程序
 
-本实验在 Kubernetes 中启动模拟应用：通过 `pg-cluster-rw` 持续写入，同时独立通过 `pg-cluster-rw`、`pg-cluster-ro` 和 `pg-cluster-r` 查询本次写入的数据。`r` 由 Service 选择任意可用实例；每次新连接可能到达不同节点。它适合在 [switchover](../cloudnative-pg-switchover.md) 或 [failover](../cloudnative-pg-failover.md) 前启动，观察读写可用性、数据可见性和查询耗时。每次操作都建立新连接；它不能模拟长连接、连接池或测量它们的恢复时间。
+本实验在 Kubernetes 中启动模拟应用：通过 `pg-cluster-rw` 持续写入，同时独立通过 `pg-cluster-rw`、`pg-cluster-ro` 和 `pg-cluster-r` 查询本次写入的数据。`r` 由 Service 选择任意可用实例；每次新连接可能到达不同节点。它适合在 [switchover](../../switchover/cnpg/cloudnative-pg.md) 或 [failover](../../failover/cnpg/cloudnative-pg.md) 前启动，观察读写可用性、数据可见性和查询耗时。每次操作都建立新连接；它不能模拟长连接、连接池或测量它们的恢复时间。
 
 ## 1. 检查当前状态
 
-确保已按 [部署文档](../../provision/cloudnative-pg/deploy-postgresql.md)创建 `postgres-lab/pg-cluster` 和 `app-secret`。下面会在 `appdb` 创建实验表，使用专门的测试集群。
+确保已按 [部署文档](../../provision/cnpg/deploy-postgresql.md)创建 `postgres-lab/pg-cluster` 和 `app-secret`。下面会在 `appdb` 创建实验表，使用专门的测试集群。
 
 ```bash
 kubectl config current-context
@@ -24,7 +24,7 @@ kubectl get pod pg-read-write -n postgres-lab
 在仓库根目录执行：
 
 ```bash
-kubectl create -f lab/test-tool/pod.yaml
+kubectl create -f test-tool/cnpg/pod.yaml
 kubectl logs -n postgres-lab pg-read-write -f --timestamps
 ```
 
@@ -33,7 +33,7 @@ kubectl logs -n postgres-lab pg-read-write -f --timestamps
 也可以在仓库根目录使用下面的管道，在本地生成 Pod 清单并设置环境变量，再创建 Pod，不需要修改 `pod.yaml`：
 
 ```bash
-kubectl create --dry-run=client -f lab/test-tool/pod.yaml -o yaml | \
+kubectl create --dry-run=client -f test-tool/cnpg/pod.yaml -o yaml | \
   kubectl set env --local -f - \
     LOAD_ENABLED=true LOAD_BATCH_ROWS=1000 LOAD_BATCHES=30 \
     LOAD_INTERVAL_SECONDS=1 LOG_SUCCESS=false -o yaml | \

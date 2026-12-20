@@ -1,6 +1,6 @@
 # PostgreSQL 层面的集群管理
 
-本文介绍从 PostgreSQL 主实例查询复制状态和 WAL。Kubernetes 的 Pod、Service 和 Operator 管理见 [Kubernetes 层面的集群管理](cloudnative-pg-ha.md)。
+本文介绍从 PostgreSQL 主实例查询复制状态和 WAL。Kubernetes 的 Pod、Service 和 Operator 管理见 [Kubernetes 层面的集群管理](cnpg/cloudnative-pg-ha.md)。
 
 ## 连接主实例
 

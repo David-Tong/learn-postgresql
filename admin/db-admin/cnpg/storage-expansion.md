@@ -1,6 +1,6 @@
 # PostgreSQL 存储动态扩容
 
-本文研究 [CloudNativePG 实验](../../postgresql-provision/cloudnative-pg/deploy-postgresql.md)的存储扩容，不会自动修改集群。仓库清单为 `pg-cluster` 配置三个实例，每个实例请求一个 `1Gi` 数据 PVC，使用名为 `nfs-client` 的 StorageClass；实际配置以集群查询结果为准。扩容的是实例存储，不是单独某个数据库。
+本文研究 [CloudNativePG 实验](../../../provision/cnpg/deploy-postgresql.md)的存储扩容，不会自动修改集群。仓库清单为 `pg-cluster` 配置三个实例，每个实例请求一个 `1Gi` 数据 PVC，使用名为 `nfs-client` 的 StorageClass；实际配置以集群查询结果为准。扩容的是实例存储，不是单独某个数据库。
 
 ## 1. 先确认存储类型和剩余空间
 
@@ -36,7 +36,7 @@ spec:
     size: 2Gi
 ```
 
-保存后，Operator 会尝试更新各实例的 PVC。不要直接编辑 PV 容量；扩容是增加容量，不是缩容。为防止后续重新应用旧配置把期望值改回去，还需同步更新部署使用的 [cluster.yaml](../../postgresql-provision/cloudnative-pg/cluster.yaml) 或其他配置来源。
+保存后，Operator 会尝试更新各实例的 PVC。不要直接编辑 PV 容量；扩容是增加容量，不是缩容。为防止后续重新应用旧配置把期望值改回去，还需同步更新部署使用的 [cluster.yaml](../../../provision/cnpg/cluster.yaml) 或其他配置来源。
 
 ## 4. 验证扩容
 

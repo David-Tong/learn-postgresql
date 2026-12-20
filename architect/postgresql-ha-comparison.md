@@ -86,7 +86,7 @@ kubectl -n postgres-lab get pods,pvc -l cnpg.io/cluster=pg-demo
 kubectl -n postgres-lab cnpg status pg-demo
 ```
 
-Operator 根据 `Cluster` 创建数据库 Pod、PVC、Secret 和 Service；默认通过 `initdb` 初始化，再建立副本。也可以从备份恢复或通过 `pg_basebackup` 引导。应用连接 `pg-demo-rw`，由 Operator 管理的 Service 指向当前可写主库。`kubectl cnpg` 是单独安装的插件。生产环境还需要配置存储类、故障域、安全、备份和监控。参见 [CNPG bootstrap](https://cloudnative-pg.io/docs/current/bootstrap/) 和本仓库的[部署实验](../postgresql-provision/cloudnative-pg/deploy-postgresql.md)。
+Operator 根据 `Cluster` 创建数据库 Pod、PVC、Secret 和 Service；默认通过 `initdb` 初始化，再建立副本。也可以从备份恢复或通过 `pg_basebackup` 引导。应用连接 `pg-demo-rw`，由 Operator 管理的 Service 指向当前可写主库。`kubectl cnpg` 是单独安装的插件。生产环境还需要配置存储类、故障域、安全、备份和监控。参见 [CNPG bootstrap](https://cloudnative-pg.io/docs/current/bootstrap/) 和本仓库的[部署实验](../provision/cnpg/deploy-postgresql.md)。
 
 #### CloudNativePG 怎么管理集群状态？
 
@@ -269,4 +269,4 @@ Raft 因此不仅有多数派确认，还有任期、投票、日志匹配和提
 
 etcd 的 Raft 保护的是 etcd 自己的协调数据，例如通过 Kubernetes API 保存的集群状态，并不会让 PostgreSQL 的 WAL 自动变成 Raft 日志，也不保证数据库事务零丢失。pg_auto_failover 不依赖 Raft 来做数据库选主，而是使用 monitor 状态机及 keeper 的机制，仍需评估 monitor 可达性和网络分区。
 
-本文依据各项目官方文档编写，具体命令和机制请对照实际安装版本。本仓库另有 [CloudNativePG 集群管理](../postgresql-admin/cluster-admin/cloudnative-pg-ha.md)的具体操作说明。
+本文依据各项目官方文档编写，具体命令和机制请对照实际安装版本。本仓库另有 [CloudNativePG 集群管理](../admin/cluster-admin/cnpg/cloudnative-pg-ha.md)的具体操作说明。

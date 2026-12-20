@@ -1,6 +1,6 @@
 # CloudNativePG 副本丢包与复制落后实验
 
-本实验在一个副本 Pod 的**网络接口出口**注入 95% 丢包，使用默认配置的[持续读写测试工具](test-tool/README.md)，观察复制状态、LSN 差距和应用读写。默认写入量适合观察连接中断和恢复；95% 丢包不保证产生明显的 LSN 差距。
+本实验在一个副本 Pod 的**网络接口出口**注入 95% 丢包，使用默认配置的[持续读写测试工具](../../test-tool/cnpg/README.md)，观察复制状态、LSN 差距和应用读写。默认写入量适合观察连接中断和恢复；95% 丢包不保证产生明显的 LSN 差距。
 
 **仅用于独立测试集群。** 规则影响目标 Pod 的全部出口流量，可能使副本断连、读请求失败或触发集群状态变化。必须确认目标是副本且未使用 `hostNetwork`，并准备第 7 节的清理命令。操作需要支持 netem 的节点内核，以及创建带 `NET_ADMIN` 权限的临时调试容器的权限；集群安全策略可能阻止该操作。
 
@@ -12,14 +12,14 @@
 kubectl cnpg status pg-cluster -n postgres-lab
 ```
 
-查看 `Instances status` 和 `Streaming Replication status`，确认三个实例健康、复制正常，记录主库和副本的名称、IP、节点，选择一个**副本**作为目标。切换或重建后角色、IP 和节点可能变化，必须重新核对。插件安装方法见 [kubectl cnpg 插件说明](cloudnative-pg-kubectl-plugin.md)。
+查看 `Instances status` 和 `Streaming Replication status`，确认三个实例健康、复制正常，记录主库和副本的名称、IP、节点，选择一个**副本**作为目标。切换或重建后角色、IP 和节点可能变化，必须重新核对。插件安装方法见 [kubectl cnpg 插件说明](../../kubectl-plugin/cnpg/cloudnative-pg.md)。
 
 ## 2. 启动默认读写并观察基线
 
 如果测试 Pod 尚未运行，在仓库的 `lab` 目录按默认配置启动；若已运行且确认属于本实验，直接查看日志，无需重建或设置额外负载参数。
 
 ```bash
-kubectl create -f test-tool/pod.yaml
+kubectl create -f test-tool/cnpg/pod.yaml
 kubectl logs -n postgres-lab pg-read-write -f --timestamps
 ```
 
@@ -320,6 +320,6 @@ kubectl describe pod -n postgres-lab "$TARGET"
 kubectl delete pod pg-read-write -n postgres-lab
 ```
 
-删除 Pod 会停止持续读写，但实验表和数据仍保留；如需清理，按[测试工具说明](test-tool/README.md)确认用途后操作。
+删除 Pod 会停止持续读写，但实验表和数据仍保留；如需清理，按[测试工具说明](../../test-tool/cnpg/README.md)确认用途后操作。
 
 参考：[Linux netem 手册](https://man7.org/linux/man-pages/man8/tc-netem.8.html)、[CloudNativePG 1.24 复制文档](https://cloudnative-pg.io/documentation/1.24/replication/)。

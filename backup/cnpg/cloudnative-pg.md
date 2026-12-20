@@ -1,4 +1,4 @@
-﻿# CloudNativePG 备份、定时备份与恢复实验
+# CloudNativePG 备份、定时备份与恢复实验
 
 本实验针对仓库部署的 CloudNativePG **1.24**、`postgres-lab/pg-cluster`，使用 S3 兼容对象存储保存物理基础备份和 WAL。副本和 failover 不能替代备份。这里需要已有可从 PostgreSQL Pod 访问的对象存储及 bucket；NFS PVC 不自动提供对象存储。较新 Operator 的备份接口可能不同，请查对应版本文档。
 
@@ -6,7 +6,7 @@
 
 ## 观察当前状态
 
-开始前检查集群和已有备份资源；如需 `kubectl cnpg`，先按 [插件安装说明](cloudnative-pg-kubectl-plugin.md)安装。
+开始前检查集群和已有备份资源；如需 `kubectl cnpg`，先按 [插件安装说明](../../kubectl-plugin/cnpg/cloudnative-pg.md)安装。
 
 ```bash
 kubectl config current-context

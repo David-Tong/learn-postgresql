@@ -1,19 +1,19 @@
 # 管理 PostgreSQL 数据库
 
-本文继续使用 [CloudNativePG 实验](../../postgresql-provision/cloudnative-pg/deploy-postgresql.md)中的 `postgres-lab` 命名空间和 `pg-cluster` 集群，介绍建库、基本数据操作以及模拟负载。集群管理见 [Kubernetes 层](../cluster-admin/cloudnative-pg-ha.md)及 [PostgreSQL 层](../cluster-admin/postgresql.md)的文档。以下写入操作仅用于测试环境。
+本文继续使用 [CloudNativePG 实验](../../provision/cnpg/deploy-postgresql.md)中的 `postgres-lab` 命名空间和 `pg-cluster` 集群，介绍建库、基本数据操作以及模拟负载。集群管理见 [Kubernetes 层](../cluster-admin/cnpg/cloudnative-pg-ha.md)及 [PostgreSQL 层](../cluster-admin/postgresql.md)的文档。以下写入操作仅用于测试环境。
 
-有关磁盘容量和动态扩容，参阅[存储动态扩容](storage-expansion.md)。
+有关磁盘容量和动态扩容，参阅[存储动态扩容](cnpg/storage-expansion.md)。
 
 ## 1. 准备连接
 
-先确认集群已就绪，并准备 `psql` 和 `pgbench` 客户端。Windows 可按照[安装说明](../../postgresql-provision/cloudnative-pg/deploy-postgresql.md#安装-psqlwindows)安装 Command Line Tools；在客户端终端检查：
+先确认集群已就绪，并准备 `psql` 和 `pgbench` 客户端。Windows 可按照[安装说明](../../provision/cnpg/deploy-postgresql.md#安装-psqlwindows)安装 Command Line Tools；在客户端终端检查：
 
 ```shell
 psql --version
 pgbench --version
 ```
 
-下面以 NodePort `192.168.1.235:30344` 为例；这只是实验输出，实际地址和端口请按[连接说明](../../postgresql-provision/cloudnative-pg/deploy-postgresql.md#从集群外通过-nodeport-连接)查询并替换。客户端必须能访问节点和端口。限制网络访问并配置适当的 TLS，不要将数据库直接暴露到公网。
+下面以 NodePort `192.168.1.235:30344` 为例；这只是实验输出，实际地址和端口请按[连接说明](../../provision/cnpg/deploy-postgresql.md#从集群外通过-nodeport-连接)查询并替换。客户端必须能访问节点和端口。限制网络访问并配置适当的 TLS，不要将数据库直接暴露到公网。
 
 ## 2. 查看数据库并创建测试库
 
@@ -115,7 +115,7 @@ ORDER BY pid;
 | `archiver` | PostgreSQL 的 WAL 归档进程；`last was ...` 是进程标题显示的上一次归档 WAL 文件名。它不证明存在完整、可恢复的备份，也不代表当前归档配置和状态一定正常。 |
 | `logical replication launcher` | 管理逻辑复制订阅的 worker；该进程存在不代表一定配置了逻辑复制订阅。 |
 
-这些是 PostgreSQL 进程，并非各自独立的 Pod 或容器。WAL 归档和逻辑复制也可能参与高可用或数据分发；这里按数据库运维用途介绍。CloudNativePG 实例管理器和物理复制发送进程见[集群管理进程](../cluster-admin/cloudnative-pg-ha.md#实际输出集群管理和复制进程)。
+这些是 PostgreSQL 进程，并非各自独立的 Pod 或容器。WAL 归档和逻辑复制也可能参与高可用或数据分发；这里按数据库运维用途介绍。CloudNativePG 实例管理器和物理复制发送进程见[集群管理进程](../cluster-admin/cnpg/cloudnative-pg-ha.md#实际输出集群管理和复制进程)。
 
 ## 5. 使用 pgbench 模拟写入
 

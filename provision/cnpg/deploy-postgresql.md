@@ -1,6 +1,6 @@
 # 使用 CloudNativePG 部署 PostgreSQL
 
-实验结束后，参照[清理文档](cleanup.md)删除集群和测试资源。
+实验结束后，参照[清理文档](../../cleanup/cnpg/cleanup.md)删除集群和测试资源。
 
 本文在专门创建的 `postgres-lab` 命名空间中部署一个三实例 PostgreSQL 集群：一个主实例、两个副本，以及应用数据库 `appdb`。Operator 安装在单独的 `cnpg-system` 命名空间。
 
@@ -60,7 +60,7 @@ kubectl create secret generic app-secret -n postgres-lab --type=kubernetes.io/ba
 ## 4. 创建 PostgreSQL 集群
 
 ```shell
-kubectl apply -n postgres-lab -f provision/cloudnative-pg/cluster.yaml
+kubectl apply -n postgres-lab -f provision/cnpg/cluster.yaml
 kubectl wait -n postgres-lab --for=condition=Ready cluster/pg-cluster --timeout=10m
 ```
 
