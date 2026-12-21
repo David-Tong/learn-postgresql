@@ -1,0 +1,3 @@
+hostssl pg_auto_failover autoctl_node 10.0.140.67/32 trust
+hostssl pg_auto_failover autoctl_node 10.0.25.4/32 trust
+hostssl pg_auto_failover autoctl_node 10.0.77.62/32 trust

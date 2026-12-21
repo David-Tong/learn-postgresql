@@ -66,3 +66,62 @@ kubectl describe pvc -n pg-auto-lab data-pgaf-monitor-0
 ```
 
 替换为故障节点名称；容器重启时加 `--previous`。检查镜像、DNS、monitor 连接、NFS 权限和空间。`fsGroup: 1000` 假定演示镜像用户可使用该组；NFS root squash 可能阻止权限调整，需按存储实际配置处理。不要为了排查删除 PVC。数据卷与 monitor 状态需要一起考虑恢复。
+
+### 数据节点未就绪，5432 连接被拒绝
+
+`Readiness probe failed: ... connect: connection refused` 表示探针当时无法连接节点的 5432 端口，不能单凭这条事件确定原因。早期出现 `unbound immediate PersistentVolumeClaims` 后，如果 Pod 已成功调度且 PVC 已 `Bound`，应继续检查当前日志，而不是将旧的调度事件视为当前故障。
+
+```bash
+kubectl get pods,pvc -n pg-auto-lab -o wide
+kubectl logs -n pg-auto-lab pgaf-monitor-0 -c monitor --tail=200 --timestamps
+kubectl logs -n pg-auto-lab pgaf-node-0 -c postgres --tail=200 --timestamps
+```
+
+一次实际部署中，monitor 已就绪，但三个数据节点无法连接 monitor；启动日志还曾出现 DNS 解析失败。先检查解析是否仍有问题，再从数据节点直接连接 monitor，查看 PostgreSQL 返回的具体错误：
+
+例如，数据节点日志先出现 `Failed to resolve DNS name` 和 `Failed to connect`，约 30 秒后报告 `could not be contacted after ... attempts`；同一次部署的 monitor 日志显示 monitor 在节点首次连接尝试之后才完成初始化。这些启动时日志说明连接曾经失败，不能单独证明现在仍是 DNS 故障，也不能区分 monitor 尚未就绪、网络问题或访问规则拒绝。应在 monitor 就绪后重新测试当前连接，并查看返回的具体错误。
+
+```bash
+kubectl exec -n pg-auto-lab pgaf-node-0 -c postgres -- \
+  getent hosts pgaf-monitor-0.pgaf-monitor.pg-auto-lab.svc
+kubectl exec -n pg-auto-lab pgaf-node-0 -c postgres -- \
+  psql 'postgres://autoctl_node@pgaf-monitor-0.pgaf-monitor.pg-auto-lab.svc:5432/pg_auto_failover?sslmode=require&connect_timeout=5' -c 'SELECT 1'
+```
+
+本次测试中，`getent` 将 monitor 域名解析到 `10.0.77.63`；`psql` 返回 `no pg_hba.conf entry for host "10.0.140.67", user "autoctl_node", database "pg_auto_failover", SSL on`。这表明 monitor 收到了连接，但没有匹配该数据节点的访问规则。其他节点需要分别验证。
+
+检查 monitor 的访问规则以及错误中显示的客户端 IP。Git Bash 会将以 `/` 开头的容器路径转换为 Windows 路径；命令前加 `MSYS_NO_PATHCONV=1` 禁用本次转换：
+
+```bash
+MSYS_NO_PATHCONV=1 kubectl exec -n pg-auto-lab pgaf-monitor-0 -c monitor -- \
+  cat /var/lib/postgres/pgaf/pg_hba.conf
+```
+
+例如，出现 `C:/Program Files/Git/var/lib/postgres/pgaf/pg_hba.conf` 表示路径在本机被 Git Bash 转换，并不表示容器内文件位于该 Windows 路径。
+
+上述部署中，monitor 自动生成的规则只允许 monitor 自身 IP，未允许数据节点。仅在隔离的实验环境中，可根据实际客户端 IP 在 monitor 的 `pg_hba.conf` 中添加规则；例如，以下地址只是示例，必须替换成实际值：
+
+```text
+hostssl pg_auto_failover autoctl_node 10.0.140.67/32 trust
+hostssl pg_auto_failover autoctl_node 10.0.25.4/32 trust
+hostssl pg_auto_failover autoctl_node 10.0.77.62/32 trust
+```
+
+例如，核对并按实际 IP 修改 [pgaf-hba-rules.txt](pgaf-hba-rules.txt)，然后从仓库根目录追加到 monitor；追加前先检查文件内容，避免误放宽访问范围：
+
+```bash
+cat provision/pg_auto/pgaf-hba-rules.txt
+kubectl exec -i -n pg-auto-lab pgaf-monitor-0 -c monitor -- \
+  sh -c 'cat >> /var/lib/postgres/pgaf/pg_hba.conf' < provision/pg_auto/pgaf-hba-rules.txt
+```
+
+修改后重新加载配置并检查是否成功，再重新运行上面的连接测试：
+
+```bash
+kubectl exec -n pg-auto-lab pgaf-monitor-0 -c monitor -- \
+  psql -d postgres -c 'SELECT pg_reload_conf();'
+kubectl exec -n pg-auto-lab pgaf-monitor-0 -c monitor -- \
+  psql -d postgres -c 'SELECT line_number, error FROM pg_hba_file_rules WHERE error IS NOT NULL;'
+```
+
+如果仍有节点未就绪，检查节点日志和 monitor 状态；若日志显示连接重试已停止，在配置修复后可逐个重建数据节点 Pod 并观察初始化结果。确认集群最终形成一个 primary、两个 secondary。Pod IP 可能因重建变化，手工添加的 `/32` 规则需要随之更新；清单目前没有自动维护这些规则。`trust` 允许匹配来源无需密码登录，不适用于生产环境。
