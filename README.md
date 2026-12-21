@@ -18,3 +18,5 @@ pg_auto_failover 对应内容：[部署](provision/pg_auto/pg-auto.md) · [管�
 - [数据库管理](dba/db-admin/database-management.md) · [存储扩容](dba/db-admin/cnpg/storage-expansion.md)
 - [PostgreSQL 集群管理](dba/cluster-admin/postgresql.md) · [CloudNativePG 集群管理](dba/cluster-admin/cnpg/cloudnative-pg-ha.md)
 - [高可用方案对比](architect/postgresql-ha-comparison.md)
+
+- [使用 perf 和 eBPF 排查 PostgreSQL 性能问题](troubleshooting/postgresql-perf-ebpf.md)
